@@ -1,6 +1,8 @@
 # 桌面版 Web 访问插件（含密码登录）
 
-> npm: [dsh-desktop-web](https://www.npmjs.com/package/dsh-desktop-web)（首个发布版本 `2.4.0`）
+> npm: [dsh-desktop-web](https://www.npmjs.com/package/dsh-desktop-web)
+>
+> 当前 `3.0.0` 需要 DSH **0.3.x**（`engines.dsh: ^0.3.0-alpha.1`）；0.2.x 请用 `2.4.0`。
 
 在**桌面版运行中**，用浏览器从多个网段访问同一个 Host。会话、插件、工作区、后台任务全部共享——因为只有一个进程，桌面窗口和浏览器只是它的两个客户端。对外只暴露密码登录，不发送任何 DSH 凭据。
 
@@ -10,7 +12,7 @@
 
 ```sh
 # 桌面版 Host 的 profile 里安装（本包声明 dsh.bundle.patch，安装后自动进入 dsh.profile.bundles）
-dsh plugin --profile web add dsh-desktop-web@2.4.0
+dsh plugin --profile web add dsh-desktop-web@3.0.0
 # 然后重启桌面版
 dsh --profile web
 ```
@@ -119,25 +121,19 @@ listen: []                       # 旧的手动地址，保留兼容
 
 第一版面板在截图里完全没样式——输入框撑满、`✕` 掉到下一行、地址挤成一坨、没有圆角和层次。看着像审美问题，实际是两个可验证的缺陷：
 
-**1. `<style>` 必须保持未打标记，否则宿主不接管。**
+**1. 样式必须声明在模块元数据里，不能自己塞 `<style>`。**
 
-宿主 client 加载器只接管**没有 `data-plugin` 属性**的样式：
-
-```js
-// lib/client.js（精简）
-const untaggedStyles = () => new Set(document.querySelectorAll('style:not([data-plugin])'));
-for (const el of untaggedStyles()) if (!before.has(el)) el.setAttribute('data-plugin', id);
-```
-
-第一版写了 `tag.dataset.plugin = 'dsh-desktop-web'`（而且 id 还是错的短名），这条样式既不在「未标记」集合里，也不属于任何 owner id，于是留在 `document.head` 里对面板毫无作用。正确写法：
+DSH 0.3 的渲染器只安装**注册时 `meta()` 声明、并归属于该模块记录**的样式。手工往 `document.head` 塞 `<style>` 仍然会生效，但它不归任何模块所有，插件重载或禁用后不会随模块移除，旧规则会一直残留。正确写法是在 `window.__ModuleLoader__.load` 的注册项上声明：
 
 ```js
-const tag = document.createElement('style');
-tag.dataset.pluginCss = CSS_TAG;   // 仅作去重标记
-// 不要设置 data-plugin
-tag.textContent = CSS;
-document.head.appendChild(tag);
+window.__ModuleLoader__.load({
+  id: 'dsh-desktop-web',
+  meta: () => ({ stylesheets: { 'client.css': { text: () => CSS } } }),
+  factory: (require) => { /* ... */ },
+});
 ```
+
+渲染器据此安装带 `data-plugin` / `data-path` 的样式，并在模块被替换或卸载时一并移除。样式内容本身仍要在注册项之外定义（`meta` 与 `factory` 不共享作用域）。
 
 **2. 主题变量只能用宿主真实提供的 14 个。**
 
@@ -171,22 +167,28 @@ document.head.appendChild(tag);
 | 位置 | 谁在用 | 认证 |
 |---|---|---|
 | 桥接监听器（8091 等） | 手机/另一台电脑的浏览器 | 密码会话 cookie |
-| Host 自己的 webServer | **桌面窗口里的面板** | `ctx.connection.requestRejection` + `admit`，要求宿主 owner 凭据 |
+| Host 自己的 webServer | **桌面窗口里的面板** | WebServer `auth: 'required'`，要求宿主 owner Peer |
 
 桌面窗口的 `dsh-app://app/*` 请求，除构建产物（`/`、`/index.html`、`/assets/*`）外全部经 `forwardWebRequest` 转给 Host。第一版只在桥接上挂了 API，于是桌面窗口里面板能渲染却读不到数据，显示「读取状态失败」。
 
-### 插件 Web 路由默认不在宿主栅栏后面
+### 插件 Web 路由必须显式要求认证
 
-**这是实测发现的一个洞。** 把路由挂到 `ctx.webServer.register` 之后，`GET /` 返回 401，但 `GET /desktop-web/config` 返回 **200 且无任何凭据**——本机任意进程都能改桥接密码、读配置、开关两步验证。
+**0.3 之前这是实测发现的一个洞。** 把路由挂到 `ctx.webServer.register` 之后，`GET /` 返回 401，但 `GET /desktop-web/config` 返回 **200 且无任何凭据**——本机任意进程都能改桥接密码、读配置、开关两步验证。
 
-插件注册的 Web 路由**不会**自动套用宿主的连接认证，必须自己调：
+0.3 起 WebServer 注册项默认 `auth: 'required'`，在进入 handler 前套用宿主的 Host/Origin 栅栏与凭据校验，并把通过认证的 Peer 作为第三个参数交给 handler。本插件仍显式声明该项，再在 handler 里把访问收窄到 owner：
 
 ```js
-connection.requestRejection(request)   // Host/Origin 栅栏
-connection.admit(request)              // 签名凭据 → peer
+ctx.webServer.register({
+  kind: 'prefix',
+  path: '/desktop-web',
+  auth: 'required',
+  handler: (request, response, peer) => {
+    if (peer?.principal?.kind !== 'owner') { /* 401 */ }
+  },
+});
 ```
 
-修好后实测：无凭据 401，带宿主 owner cookie 200。
+实测：无凭据 401，带宿主 owner cookie 200。
 
 `/status` 是唯一免会话的端点（面板要知道该显示「建账户」还是编辑器），但它**只告诉未认证调用者「有没有账户」，不泄露用户名**。
 
@@ -202,7 +204,7 @@ connection.admit(request)              // 签名凭据 → peer
 这套逻辑是从 [`dsh-web-password-auth`](https://github.com/Lstions/dsh-web-password-auth)（MIT，v0.7.1）移植的，但**照搬会在桌面版上出三个洞**，所以做了针对性改造：
 
 **1. 所有路径都守，不只 `/`。**
-上游只拦截 `/` 和 `/index.html`，依赖宿主自己的 cookie 守 `/api/*`。但本插件会**向上游注入宿主 owner cookie**——若 `/api/remote.mux` 不守，任何人无需密码即可拿到 owner 权限。所以 gate 在每次转发前运行，**WebSocket 升级同样校验**。
+上游只拦截 `/` 和 `/index.html`，依赖宿主自己的凭据守 `/api/*`。但本插件转发的每个请求都带**宿主 owner 凭据**——若 `/api/remote.mux` 不守，任何人无需密码即可拿到 owner 权限。所以 gate 在每次转发前运行，**WebSocket 升级同样校验**。
 
 **2. 建账户的"本机"判定看监听地址，不看 socket。**
 上游用 `req.socket.remoteAddress === '127.0.0.1'` 判断本机。经过本插件转发后所有请求的来源都是 `127.0.0.1`，这道防线会**静默失效**——任何能连上 8091 的人都能抢先创建账户成为 owner。本插件改为判断**该监听器绑定的地址**是否 loopback，代理无法伪装。
@@ -252,7 +254,7 @@ connection.admit(request)              // 签名凭据 → peer
 - `desktop-web/session-key` — 会话签名密钥
 - `desktop-web/generation` — 撤销代数（提升即让所有旧 cookie 失效）
 
-**明文密码从不落盘。** 宿主的 `client-connection/browser-session` 只读不写——撤销本插件的会话不会影响桌面窗口自己。
+**明文密码从不落盘。** 宿主凭据不参与：桥接在 Host 内注册一个只认本进程随机请求头的认证提供者，不读取也不写入宿主的浏览器会话记录——撤销本插件的会话不会影响桌面窗口自己。
 
 重新开始：删掉 `desktop-web/password` 记录后重载插件，下次访问会重新要求创建账户。
 
@@ -265,7 +267,7 @@ connection.admit(request)              // 签名凭据 → peer
 - **`gate.js`** — 认证流程、限流、TOTP、会话撤销、`/desktop-web/*` JSON API。
 - **`config.js`** — 桥接配置的校验与投影（网卡名、端口、地址格式、通配符拒绝）。
 - **`interfaces.js`** — 网卡枚举与「网卡名 → 当前地址」解析。
-- **`index.js`** — 多地址监听、注入上游 cookie、改写 Host/Origin、双向转发、Host 侧配置路由。
+- **`index.js`** — 多地址监听、注册桥接凭据、改写 Host/Origin、双向转发、Host 侧配置路由。
 
 ## 坑：client 半不加载
 
@@ -303,7 +305,7 @@ client-modules: duplicate factory registration for "dsh-desktop-web" (bundle exe
 
 | 文件 | 作用 |
 |---|---|
-| [`index.js`](index.js) | 插件本体：多监听、注入 cookie、转发、Host 侧配置路由 |
+| [`index.js`](index.js) | 插件本体：多监听、桥接凭据、转发、Host 侧配置路由 |
 | [`client.js`](client.js) | 应用内设置页（账户安全 + 桥接配置 + 插件详情页） |
 | [`gate.js`](gate.js) | 密码门：登录、限流、TOTP、会话撤销、JSON API |
 | [`config.js`](config.js) | 桥接配置校验与投影 |
@@ -320,4 +322,3 @@ client-modules: duplicate factory registration for "dsh-desktop-web" (bundle exe
 [MIT](LICENSE)。
 
 密码登录、会话 cookie、scrypt 与 TOTP 的移植来源是 [`dsh-web-password-auth`](https://github.com/Lstions/dsh-web-password-auth)（MIT），署名与范围见 [NOTICE](NOTICE)。本项目的差异与改造原因见上文「与上游插件的三个关键差异」和「按网卡绑定」。
-

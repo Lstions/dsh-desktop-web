@@ -20,202 +20,159 @@
  * theme instead of hard-coding colours.
  */
 
+/**
+ * The panel stylesheet. The module metadata below hands it to the Web renderer,
+ * which installs it with the module and removes it when the module goes away;
+ * a hand-created <style> element would outlive a reload or disable.
+ *
+ * Only the 14 `--dsw-alias-*` tokens the Host actually provides may be used:
+ * an invented name resolves to nothing, so borders and surfaces disappear and
+ * the result reads as "unstyled". Address rows use a grid `minmax(0,1fr) auto`
+ * because a flex row with a full-width input pushes the remove button onto its
+ * own line.
+ */
+const CSS = [
+  // page + surfaces
+  '.dw_page{display:flex;flex-direction:column;gap:16px;max-width:640px;padding:2px 0 8px}',
+  '.dw_panel{display:flex;flex-direction:column;gap:32px;max-width:640px;margin:0 auto}',
+  '.dw_card{border:.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);',
+  'border-radius:12px;overflow:hidden}',
+  '.dw_cardHead{padding:14px 16px 0;display:flex;flex-direction:column;gap:4px}',
+  '.dw_cardBody{padding:14px 16px 16px;display:flex;flex-direction:column;gap:14px}',
+  '.dw_cardFoot{display:flex;align-items:center;justify-content:flex-end;gap:12px;',
+  'padding:10px 16px;border-top:.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2)}',
+  // type
+  '.dw_title{margin:0;font-size:15px;font-weight:600;letter-spacing:-.01em;line-height:22px;',
+  'color:var(--dsw-alias-label-primary)}',
+  '.dw_desc{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}',
+  '.dw_help{margin:0;font-size:11.5px;line-height:17px;color:var(--dsw-alias-label-secondary);opacity:.85}',
+  // fields
+  '.dw_group{display:flex;flex-direction:column;gap:8px}',
+  '.dw_groupLabel{font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary)}',
+  '.dw_field{display:flex;flex-direction:column;gap:6px}',
+  '.dw_label{font-size:12px;font-weight:500;line-height:17px;color:var(--dsw-alias-label-secondary)}',
+  '.dw_fieldGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}',
+  '.dw_input{box-sizing:border-box;width:100%;height:34px;padding:0 10px;border-radius:8px;',
+  'border:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base);',
+  'color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;transition:border-color .12s ease}',
+  '.dw_input::placeholder{color:var(--dsw-alias-label-secondary);opacity:.6}',
+  '.dw_input:focus{outline:none;border-color:var(--dsw-alias-brand-primary)}',
+  '.dw_input:disabled{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);',
+  'cursor:not-allowed}',
+  '.dw_mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}',
+  // address rows: grid so the remove button never wraps below the input
+  '.dw_addrList{display:flex;flex-direction:column;gap:8px}',
+  '.dw_addrRow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}',
+  '.dw_removeBtn{width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;',
+  'border-radius:8px;border:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);',
+  'color:var(--dsw-alias-label-secondary);font:inherit;font-size:14px;line-height:1;cursor:pointer}',
+  '.dw_removeBtn:hover:not(:disabled){border-color:var(--dsw-alias-state-error-primary);',
+  'color:var(--dsw-alias-state-error-primary)}',
+  '.dw_removeBtn:disabled{opacity:.45;cursor:not-allowed}',
+  // read-only readout: a labelled surface for what is actually bound, with
+  // one chip per address carrying a small "listening" dot.
+  '.dw_readout{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-width:0;',
+  'padding:10px 12px;border:.5px solid var(--dsw-alias-border-l1);border-radius:8px;',
+  'background:var(--dsw-alias-bg-layer-2)}',
+  '.dw_readoutLabel{flex:none;font-size:12px;font-weight:600;line-height:18px;',
+  'color:var(--dsw-alias-label-secondary)}',
+  '.dw_chips{display:flex;flex-wrap:wrap;gap:8px;min-width:0}',
+  '.dw_chip{display:inline-flex;align-items:center;gap:7px;max-width:100%;padding:3px 9px;',
+  'border:.5px solid var(--dsw-alias-border-l2);border-radius:6px;',
+  'background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-secondary);',
+  'font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:16px;',
+  'overflow-wrap:anywhere}',
+  '.dw_chip::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;',
+  'background:var(--dsw-alias-state-success-primary)}',
+  // interface picker: one selectable row per NIC, showing its current IPs
+  '.dw_nicList{display:flex;flex-direction:column;gap:2px}',
+  '.dw_nicRow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;',
+  'padding:8px 9px;border-radius:8px;cursor:pointer}',
+  '.dw_nicRow:hover{background:var(--dsw-alias-bg-layer-2)}',
+  '.dw_nicRow input[type=checkbox]{width:16px;height:16px;margin:2px 0 0;flex:none;cursor:pointer;',
+  'accent-color:var(--dsw-alias-brand-primary)}',
+  '.dw_nicRow input[type=checkbox]:disabled{cursor:not-allowed;opacity:.5}',
+  '.dw_nicText{display:flex;flex-direction:column;gap:4px;min-width:0}',
+  '.dw_nicName{display:flex;align-items:center;gap:6px;font-size:13px;line-height:18px;',
+  'color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}',
+  '.dw_badge{flex:none;padding:0 6px;border-radius:5px;font-size:11px;line-height:16px;font-weight:400;',
+  'background:var(--dsw-alias-bg-layer-2);border:.5px solid var(--dsw-alias-border-l1);',
+  'color:var(--dsw-alias-label-secondary)}',
+  '.dw_nicIps{display:flex;flex-wrap:wrap;gap:6px}',
+  '.dw_ip{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;',
+  'line-height:16px;padding:2px 7px;border-radius:5px;background:var(--dsw-alias-bg-layer-2);',
+  'border:.5px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary)}',
+  '.dw_fieldNarrow{max-width:180px}',
+  // toggles: label left, control right
+  '.dw_toggleRow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}',
+  '.dw_toggleText{display:flex;flex-direction:column;gap:2px;min-width:0}',
+  '.dw_toggleTitle{font-size:13px;line-height:18px;color:var(--dsw-alias-label-primary)}',
+  '.dw_toggleRow input[type=checkbox]{width:16px;height:16px;margin:0;flex:none;cursor:pointer;',
+  'accent-color:var(--dsw-alias-brand-primary)}',
+  '.dw_toggleRow input[type=checkbox]:disabled{cursor:not-allowed;opacity:.5}',
+  // buttons
+  '.dw_button{height:32px;padding:0 13px;border-radius:8px;font:inherit;font-size:13px;cursor:pointer;',
+  'border:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);',
+  'color:var(--dsw-alias-label-primary);white-space:nowrap;transition:border-color .12s ease,opacity .12s ease}',
+  '.dw_button:hover:not(:disabled){border-color:var(--dsw-alias-label-secondary)}',
+  '.dw_button:disabled{opacity:.42;cursor:not-allowed}',
+  '.dw_primary{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);',
+  'color:#fff;font-weight:500}',
+  '.dw_primary:hover:not(:disabled){border-color:var(--dsw-alias-brand-primary);opacity:.92}',
+  '.dw_danger{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary);',
+  'background:transparent}',
+  '.dw_danger:hover:not(:disabled){border-color:var(--dsw-alias-state-error-primary)}',
+  '.dw_quiet{background:transparent;border-color:var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary)}',
+  '.dw_actions{display:flex;align-items:center;gap:8px;justify-content:flex-end;flex-wrap:wrap}',
+  // focus ring: keyboard only
+  '.dw_input:focus-visible,.dw_button:focus-visible,.dw_removeBtn:focus-visible{',
+  'outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
+  // notices
+  '.dw_note{margin:0;font-size:12px;line-height:18px;padding:8px 10px;border-radius:8px;',
+  'border:.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2)}',
+  '.dw_noteError{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary)}',
+  '.dw_noteOk{border-color:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-label-primary)}',
+  // status + misc
+  '.dw_status{display:inline-flex;align-items:center;gap:6px;font-size:12px;',
+  'color:var(--dsw-alias-label-secondary)}',
+  '.dw_dot{width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-state-success-primary);flex:none}',
+  '.dw_dotOff{background:var(--dsw-alias-state-idle-primary)}',
+  '.dw_qr{display:block;width:200px;max-width:100%;height:auto;margin:2px 0;border-radius:8px;',
+  'background:#fff;padding:8px;box-sizing:border-box}',
+  '.dw_secret{display:block;padding:9px 11px;border-radius:8px;background:var(--dsw-alias-bg-layer-2);',
+  'border:.5px solid var(--dsw-alias-border-l1);',
+  'font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:18px;',
+  'word-break:break-all;user-select:all;color:var(--dsw-alias-label-primary)}',
+  '.dw_uri{margin:0;font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary);',
+  'word-break:break-all;opacity:.85}',
+  '.dw_detail{padding-top:4px}',
+  '@keyframes dwSpin{to{transform:rotate(360deg)}}',
+  '.dw_spinner{width:15px;height:15px;border-radius:50%;flex:none;',
+  'border:2px solid var(--dsw-alias-border-l2);border-top-color:var(--dsw-alias-brand-primary);',
+  'animation:dwSpin .8s linear infinite}',
+  '.dw_loading{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:12px;',
+  'color:var(--dsw-alias-label-secondary)}',
+  // narrow panels: collapse the multi-column grids first
+  '@media (max-width:420px){.dw_fieldGrid{grid-template-columns:1fr}',
+  '.dw_cardHead{padding:12px 12px 0}.dw_cardBody{padding:12px}',
+  '.dw_cardFoot{padding:10px 12px}}',
+].join('');
+
 window.__ModuleLoader__.load({
   // Must equal the package name: the loader keys factories by the id a bundle
   // registers, and the Host's roster keys the same bundle by its package name.
   // A mismatch registers one bundle under two ids and fails boot with
   // "duplicate factory registration".
   id: 'dsh-desktop-web',
+  // The renderer installs this stylesheet with the module record and removes it
+  // with the same record, so a reload or a disable leaves no stale rules.
+  meta: () => ({ stylesheets: { 'client.css': { text: () => CSS } } }),
   factory: (require) => {
     const module = { exports: {} };
     const exports = module.exports;
     Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' });
 
     const react = require('react');
-
-    // ── styles ────────────────────────────────────────────────────────────
-    // The stylesheet must be created as an UNTAGGED `<style>`. The Host's client
-    // loader claims untagged styles created while a bundle factory runs and
-    // re-hosts them into the rendering root; a style that already carries
-    // `data-plugin` is excluded by that claim (`style:not([data-plugin])`) and
-    // stays in `document.head`, where it does nothing.
-    //
-    // This cost a whole debugging round: the panel rendered with no styling at
-    // all while the CSS looked correct.
-    //
-    // Layout rules that took a second round to get right:
-    // - Address rows are a grid `minmax(0,1fr) auto`, never a flex row with a
-    //   `width:100%` input: that combination pushes the remove button onto its
-    //   own line, which is what the first version looked like.
-    // - Only the 14 theme variables the Host actually provides may be used.
-    //   Invented names (`--dsw-alias-border-l4`, `bg-layer-3`, `label-tertiary`)
-    //   silently resolve to nothing, so borders and surfaces disappear and the
-    //   result reads as "unstyled" rather than "wrong colour".
-    const CSS = [
-      // page + surfaces
-      '.dw_page{display:flex;flex-direction:column;gap:16px;max-width:640px;padding:2px 0 8px}',
-      '.dw_panel{display:flex;flex-direction:column;gap:32px;max-width:640px;margin:0 auto}',
-      '.dw_card{border:.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);',
-      'border-radius:12px;overflow:hidden}',
-      '.dw_cardHead{padding:14px 16px 0;display:flex;flex-direction:column;gap:4px}',
-      '.dw_cardBody{padding:14px 16px 16px;display:flex;flex-direction:column;gap:14px}',
-      '.dw_cardFoot{display:flex;align-items:center;justify-content:flex-end;gap:12px;',
-      'padding:10px 16px;border-top:.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2)}',
-      // type
-      '.dw_title{margin:0;font-size:15px;font-weight:600;letter-spacing:-.01em;line-height:22px;',
-      'color:var(--dsw-alias-label-primary)}',
-      '.dw_desc{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}',
-      '.dw_help{margin:0;font-size:11.5px;line-height:17px;color:var(--dsw-alias-label-secondary);opacity:.85}',
-      // fields
-      '.dw_group{display:flex;flex-direction:column;gap:8px}',
-      '.dw_groupLabel{font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary)}',
-      '.dw_field{display:flex;flex-direction:column;gap:6px}',
-      '.dw_label{font-size:12px;font-weight:500;line-height:17px;color:var(--dsw-alias-label-secondary)}',
-      '.dw_fieldGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}',
-      '.dw_input{box-sizing:border-box;width:100%;height:34px;padding:0 10px;border-radius:8px;',
-      'border:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base);',
-      'color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;transition:border-color .12s ease}',
-      '.dw_input::placeholder{color:var(--dsw-alias-label-secondary);opacity:.6}',
-      '.dw_input:focus{outline:none;border-color:var(--dsw-alias-brand-primary)}',
-      '.dw_input:disabled{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);',
-      'cursor:not-allowed}',
-      '.dw_mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}',
-      // address rows: grid so the remove button never wraps below the input
-      '.dw_addrList{display:flex;flex-direction:column;gap:8px}',
-      '.dw_addrRow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}',
-      '.dw_removeBtn{width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;',
-      'border-radius:8px;border:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);',
-      'color:var(--dsw-alias-label-secondary);font:inherit;font-size:14px;line-height:1;cursor:pointer}',
-      '.dw_removeBtn:hover:not(:disabled){border-color:var(--dsw-alias-state-error-primary);',
-      'color:var(--dsw-alias-state-error-primary)}',
-      '.dw_removeBtn:disabled{opacity:.45;cursor:not-allowed}',
-      // read-only readout: a labelled surface for what is actually bound, with
-      // one chip per address carrying a small "listening" dot.
-      '.dw_readout{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-width:0;',
-      'padding:10px 12px;border:.5px solid var(--dsw-alias-border-l1);border-radius:8px;',
-      'background:var(--dsw-alias-bg-layer-2)}',
-      '.dw_readoutLabel{flex:none;font-size:12px;font-weight:600;line-height:18px;',
-      'color:var(--dsw-alias-label-secondary)}',
-      '.dw_chips{display:flex;flex-wrap:wrap;gap:8px;min-width:0}',
-      '.dw_chip{display:inline-flex;align-items:center;gap:7px;max-width:100%;padding:3px 9px;',
-      'border:.5px solid var(--dsw-alias-border-l2);border-radius:6px;',
-      'background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-secondary);',
-      'font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:16px;',
-      'overflow-wrap:anywhere}',
-      '.dw_chip::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;',
-      'background:var(--dsw-alias-state-success-primary)}',
-      // interface picker: one selectable row per NIC, showing its current IPs
-      '.dw_nicList{display:flex;flex-direction:column;gap:2px}',
-      '.dw_nicRow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;',
-      'padding:8px 9px;border-radius:8px;cursor:pointer}',
-      '.dw_nicRow:hover{background:var(--dsw-alias-bg-layer-2)}',
-      '.dw_nicRow input[type=checkbox]{width:16px;height:16px;margin:2px 0 0;flex:none;cursor:pointer;',
-      'accent-color:var(--dsw-alias-brand-primary)}',
-      '.dw_nicRow input[type=checkbox]:disabled{cursor:not-allowed;opacity:.5}',
-      '.dw_nicText{display:flex;flex-direction:column;gap:4px;min-width:0}',
-      '.dw_nicName{display:flex;align-items:center;gap:6px;font-size:13px;line-height:18px;',
-      'color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}',
-      '.dw_badge{flex:none;padding:0 6px;border-radius:5px;font-size:11px;line-height:16px;font-weight:400;',
-      'background:var(--dsw-alias-bg-layer-2);border:.5px solid var(--dsw-alias-border-l1);',
-      'color:var(--dsw-alias-label-secondary)}',
-      '.dw_nicIps{display:flex;flex-wrap:wrap;gap:6px}',
-      '.dw_ip{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;',
-      'line-height:16px;padding:2px 7px;border-radius:5px;background:var(--dsw-alias-bg-layer-2);',
-      'border:.5px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary)}',
-      '.dw_fieldNarrow{max-width:180px}',
-      // toggles: label left, control right
-      '.dw_toggleRow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}',
-      '.dw_toggleText{display:flex;flex-direction:column;gap:2px;min-width:0}',
-      '.dw_toggleTitle{font-size:13px;line-height:18px;color:var(--dsw-alias-label-primary)}',
-      '.dw_toggleRow input[type=checkbox]{width:16px;height:16px;margin:0;flex:none;cursor:pointer;',
-      'accent-color:var(--dsw-alias-brand-primary)}',
-      '.dw_toggleRow input[type=checkbox]:disabled{cursor:not-allowed;opacity:.5}',
-      // buttons
-      '.dw_button{height:32px;padding:0 13px;border-radius:8px;font:inherit;font-size:13px;cursor:pointer;',
-      'border:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);',
-      'color:var(--dsw-alias-label-primary);white-space:nowrap;transition:border-color .12s ease,opacity .12s ease}',
-      '.dw_button:hover:not(:disabled){border-color:var(--dsw-alias-label-secondary)}',
-      '.dw_button:disabled{opacity:.42;cursor:not-allowed}',
-      '.dw_primary{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);',
-      'color:#fff;font-weight:500}',
-      '.dw_primary:hover:not(:disabled){border-color:var(--dsw-alias-brand-primary);opacity:.92}',
-      '.dw_danger{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary);',
-      'background:transparent}',
-      '.dw_danger:hover:not(:disabled){border-color:var(--dsw-alias-state-error-primary)}',
-      '.dw_quiet{background:transparent;border-color:var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary)}',
-      '.dw_actions{display:flex;align-items:center;gap:8px;justify-content:flex-end;flex-wrap:wrap}',
-      // focus ring: keyboard only
-      '.dw_input:focus-visible,.dw_button:focus-visible,.dw_removeBtn:focus-visible{',
-      'outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
-      // notices
-      '.dw_note{margin:0;font-size:12px;line-height:18px;padding:8px 10px;border-radius:8px;',
-      'border:.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2)}',
-      '.dw_noteError{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary)}',
-      '.dw_noteOk{border-color:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-label-primary)}',
-      // status + misc
-      '.dw_status{display:inline-flex;align-items:center;gap:6px;font-size:12px;',
-      'color:var(--dsw-alias-label-secondary)}',
-      '.dw_dot{width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-state-success-primary);flex:none}',
-      '.dw_dotOff{background:var(--dsw-alias-state-idle-primary)}',
-      '.dw_qr{display:block;width:200px;max-width:100%;height:auto;margin:2px 0;border-radius:8px;',
-      'background:#fff;padding:8px;box-sizing:border-box}',
-      '.dw_secret{display:block;padding:9px 11px;border-radius:8px;background:var(--dsw-alias-bg-layer-2);',
-      'border:.5px solid var(--dsw-alias-border-l1);',
-      'font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:18px;',
-      'word-break:break-all;user-select:all;color:var(--dsw-alias-label-primary)}',
-      '.dw_uri{margin:0;font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary);',
-      'word-break:break-all;opacity:.85}',
-      '.dw_detail{padding-top:4px}',
-      '@keyframes dwSpin{to{transform:rotate(360deg)}}',
-      '.dw_spinner{width:15px;height:15px;border-radius:50%;flex:none;',
-      'border:2px solid var(--dsw-alias-border-l2);border-top-color:var(--dsw-alias-brand-primary);',
-      'animation:dwSpin .8s linear infinite}',
-      '.dw_loading{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:12px;',
-      'color:var(--dsw-alias-label-secondary)}',
-      // narrow panels: collapse the multi-column grids first
-      '@media (max-width:420px){.dw_fieldGrid{grid-template-columns:1fr}',
-      '.dw_cardHead{padding:12px 12px 0}.dw_cardBody{padding:12px}',
-      '.dw_cardFoot{padding:10px 12px}}',
-    ].join('');
-
-
-    // The stylesheet must be created as an UNTAGGED `<style>`. The Host's client
-    // loader claims untagged styles created while a bundle factory runs and
-    // re-hosts them into the rendering root; a style that already carries
-    // `data-plugin` is excluded by that claim (`style:not([data-plugin])`) and
-    // stays in `document.head`, where it does nothing.
-    //
-    // This cost a whole debugging round: the panel rendered with no styling at
-    // all while the CSS looked correct.
-    const CSS_TAG = 'dsh-desktop-web/panel.css';
-
-    // A dynamic Client half can own a stylesheet in two ways:
-    //   * `styles.insert(css)` — the sandboxed form, cleaned up with the run;
-    //   * a plain <style> in `document.head` — the ordinary bundle form.
-    // Neither is guaranteed: the sandbox exposes no `window`/`document`, and
-    // `document.head` can be null while the parser is still building it. Losing
-    // the stylesheet must only cost the panel its looks, never the module
-    // import — an exception here is reported by the Host as
-    // "import failed", which hides the real cause completely.
-    try {
-      if (typeof styles !== 'undefined' && styles !== null && typeof styles.insert === 'function') {
-        styles.insert(CSS);
-      } else if (typeof document !== 'undefined' && document.head !== null && document.head !== undefined) {
-        // Drop a previous copy so a reloaded bundle cannot stack stylesheets.
-        for (const stale of document.querySelectorAll(`style[data-plugin-css="${CSS_TAG}"]`)) {
-          stale.remove();
-        }
-        const tag = document.createElement('style');
-        // A marker only; `data-plugin` stays unset so the Host's loader claims it.
-        tag.dataset.pluginCss = CSS_TAG;
-        tag.textContent = CSS;
-        document.head.appendChild(tag);
-      }
-    } catch (failure) {
-      if (typeof console !== 'undefined' && typeof console.error === 'function') {
-        console.error('desktop-web: could not apply the stylesheet', failure);
-      }
-    }
 
     // ── strings ───────────────────────────────────────────────────────────
 

@@ -10,11 +10,11 @@
  *
  * Running inside the Host removes the two problems an external proxy has:
  * the Host port is known (`ctx.webServer.getOrigin()`), and authentication is
- * granted by the Host itself (`ctx.connection.authenticatedUrl()`), so no
- * credential file is read and no cookie is forged. The plugin performs a
- * single internal token exchange, keeps the resulting session cookie in
- * memory, and injects it upstream. The browser only ever holds this plugin's
- * own access cookie.
+ * granted by the Host itself: an owner Peer registered as an authentication
+ * provider admits every forwarded request, which carries a per-launch secret
+ * header that only this process knows. No Host credential is read, forged, or
+ * written to disk, and the browser only ever holds this plugin's own access
+ * cookie.
  *
  * @module dsh-desktop-web
  */
@@ -38,13 +38,16 @@ import {
 export const name = 'desktop-web';
 
 /** Services this plugin cannot run without. */
-export const inject = ['webServer', 'connection', 'credentials'];
+export const inject = ['webServer', 'connection', 'connection.authentication', 'credentials'];
 
 /** Browser cookie carrying this plugin's access key. */
 const ACCESS_COOKIE = 'dsh-bridge';
 
 /** Query parameter that performs the one-time key handshake. */
 const ACCESS_QUERY = 'key';
+
+/** Private header carrying the bridge credential to the Host. */
+const BRIDGE_HEADER = 'x-dsh-desktop-web-bridge';
 
 /** Where the served URL is reported back to the user. */
 const URL_FILE = 'desktop-web.url';
@@ -258,8 +261,23 @@ export function apply(ctx, config) {
     ? settings.accessKey
     : randomBytes(18).toString('base64url');
 
-  /** Upstream authority and the internal session cookie, resolved lazily. */
-  let cached;
+  /**
+   * The bridge speaks to the Host as its owner, but the browser never holds a
+   * Host credential. A per-launch random value in a private header identifies
+   * forwarded requests, and the authentication provider registered here admits
+   * them as one owner Peer. Only this process knows the value; it is never
+   * written to disk or handed to the browser.
+   */
+  const bridgeSecret = randomBytes(32).toString('base64url');
+  const bridgePeer = ctx.connection.createPeer({ principal: { kind: 'owner' } });
+  ctx.connection.authentication.register({
+    authenticate(request) {
+      const headers = request.headers;
+      const value = headers instanceof Headers ? headers.get(BRIDGE_HEADER) : headers[BRIDGE_HEADER];
+      if (typeof value !== 'string' || !secretMatches(value, bridgeSecret)) return undefined;
+      return bridgePeer;
+    },
+  });
 
   /**
    * Addresses this process actually bound, published once listening starts.
@@ -270,49 +288,22 @@ export function apply(ctx, config) {
   let boundAddresses = [];
 
   /**
-   * Resolve the upstream origin and its session cookie, exchanging the running
-   * Host's own launch token once. The Host port is stable for this process, so
-   * the result is cached for the process lifetime.
-   * @returns the upstream authority and injected cookie header.
+   * The Host's own listener as a loopback authority. `getOrigin` requires a
+   * bound port, so the value is read on first use and then kept for the process
+   * lifetime.
+   * @returns the authority and port to forward to.
    */
-  async function resolveUpstream() {
-    if (cached !== undefined) return cached;
+  let hostOrigin;
+  function resolveUpstream() {
+    if (hostOrigin !== undefined) return hostOrigin;
     const origin = new URL(ctx.webServer.getOrigin());
-    const tokenized = new URL(ctx.connection.authenticatedUrl(origin.origin));
-    const cookie = await new Promise((resolve, reject) => {
-      const request = httpRequest(
-        {
-          protocol: tokenized.protocol,
-          hostname: tokenized.hostname,
-          port: tokenized.port,
-          path: `${tokenized.pathname}${tokenized.search}`,
-          method: 'GET',
-          headers: { host: origin.host, accept: 'text/html' },
-        },
-        (response) => {
-          const header = response.headers['set-cookie'];
-          response.resume();
-          response.on('end', () => {
-            const values = header === undefined ? [] : Array.isArray(header) ? header : [header];
-            const pairs = values.map((value) => String(value).split(';', 1)[0]).filter((value) => value.includes('='));
-            resolve(pairs.length === 0 ? undefined : pairs.join('; '));
-          });
-        },
-      );
-      request.setTimeout(15000, () => request.destroy(new Error('desktop-web: upstream token exchange timed out')));
-      request.on('error', reject);
-      request.end();
-    });
-    if (cookie === undefined) {
-      throw new Error('desktop-web: the Host did not answer the launch-token exchange');
-    }
-    cached = { authority: origin.host, cookie };
-    return cached;
+    hostOrigin = { authority: origin.host, port: Number(origin.port) };
+    return hostOrigin;
   }
 
   /**
    * Rewrite one request's headers for the upstream Host.
-   * @param upstream - resolved upstream authority and cookie.
+   * @param upstream - the Host's authority and port.
    * @param incoming - headers from the browser request.
    * @param withBody - whether a body follows, which keeps framing headers.
    * @returns the headers to send upstream.
@@ -324,12 +315,14 @@ export function apply(ctx, config) {
       if (value === undefined) continue;
       // Authority, credentials and framing are all owned here.
       if (key === 'host' || key === 'origin' || key === 'cookie' || key === 'expect') continue;
+      // The bridge credential below is the only one the Host may see.
+      if (key === BRIDGE_HEADER) continue;
       if (key === 'connection' && !withBody) continue;
       headers[key] = value;
     }
     headers.host = upstream.authority;
     if (incoming.origin !== undefined) headers.origin = `http://${upstream.authority}`;
-    headers.cookie = upstream.cookie;
+    headers[BRIDGE_HEADER] = bridgeSecret;
     return headers;
   }
 
@@ -379,15 +372,15 @@ export function apply(ctx, config) {
       return;
     }
 
-    // The gate guards every path, not just the shell: this listener injects the
-    // Host's owner cookie upstream, so an unguarded `/api/*` would hand out
-    // owner access with no password at all.
+    // The gate guards every path, not just the shell: forwarded requests carry
+    // this bridge's owner credential upstream, so an unguarded `/api/*` would
+    // hand out owner access with no password at all.
     const allowed = await gate.handle(request, response, path);
     if (!allowed) return;
 
     let upstream;
     try {
-      upstream = await resolveUpstream();
+      upstream = resolveUpstream();
     } catch (error) {
       deny(response, 503, error instanceof Error ? error.message : String(error));
       return;
@@ -395,7 +388,7 @@ export function apply(ctx, config) {
 
     const target = httpRequest({
       host: '127.0.0.1',
-      port: Number(upstream.authority.slice(upstream.authority.lastIndexOf(':') + 1)),
+      port: upstream.port,
       method: request.method,
       path: request.url ?? '/',
       headers: upstreamHeaders(upstream, request.headers, request.method !== 'GET' && request.method !== 'HEAD'),
@@ -430,13 +423,12 @@ export function apply(ctx, config) {
     }
     let upstream;
     try {
-      upstream = await resolveUpstream();
+      upstream = resolveUpstream();
     } catch {
       socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
       return;
     }
-    const authority = upstream.authority;
-    const socketTarget = netConnect(Number(authority.slice(authority.lastIndexOf(':') + 1)), '127.0.0.1');
+    const socketTarget = netConnect(upstream.port, '127.0.0.1');
     socketTarget.on('error', () => socket.destroy());
     socket.on('error', () => socketTarget.destroy());
     socketTarget.on('connect', () => {
@@ -587,19 +579,10 @@ export function apply(ctx, config) {
   // read state in both places; without it the panel renders and then fails to
   // load, which reads as a broken plugin.
   //
-  // A plugin Web route is NOT behind the Host's fence by default: `/` answers
-  // 401 while a bare prefix route answers 200. These routes manage the account,
-  // so they must apply the same admission the rest of the Host does, or any
-  // local process could change the bridge password. `requestRejection` covers
-  // the Host/Origin checks and `admit` the signed credential.
-  const connection = ctx.connection;
-
-  /** Whether this request carries the Host's own owner credential. */
-  function hostOwnerAdmitted(request) {
-    if (connection.requestRejection(request) !== undefined) return false;
-    const admission = connection.admit(request);
-    return admission?.rejection === undefined && admission?.peer?.principal?.kind === 'owner';
-  }
+  // These routes manage the account, so they must require the Host's own
+  // admission. A `required` route applies the Host/Origin fence and credential
+  // check before the handler runs; the handler then narrows access to the
+  // owner, because only the owner may manage the bridge.
 
   const hostGate = createGate({
     credentials,
@@ -630,8 +613,11 @@ export function apply(ctx, config) {
   ctx.effect(() => ctx.webServer.register({
     kind: 'prefix',
     path: '/desktop-web',
-    handler: (request, response) => {
-      if (!hostOwnerAdmitted(request)) {
+    // Defaults to `required`; stated here because an anonymous route would let
+    // any local process change the bridge password.
+    auth: 'required',
+    handler: (request, response, peer) => {
+      if (peer?.principal?.kind !== 'owner') {
         response.writeHead(401, { 'content-type': 'text/plain; charset=utf-8' });
         response.end('authentication required');
         return;
