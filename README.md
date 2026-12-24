@@ -319,6 +319,6 @@ client-modules: duplicate factory registration for "dsh-desktop-web" (bundle exe
 
 ## 许可证
 
-[MIT](LICENSE)。
+[MIT + NO CLAUDE](LICENSE) — 标准 MIT 协议，附加禁止 Claude / Anthropic 使用的条款，详见 [LICENSE](LICENSE)。
 
 密码登录、会话 cookie、scrypt 与 TOTP 的移植来源是 [`dsh-web-password-auth`](https://github.com/Lstions/dsh-web-password-auth)（MIT），署名与范围见 [NOTICE](NOTICE)。本项目的差异与改造原因见上文「与上游插件的三个关键差异」和「按网卡绑定」。
